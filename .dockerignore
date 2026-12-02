@@ -1,0 +1,4 @@
+.git
+.tidal-token.json
+*.token.json
+cmd/spike
