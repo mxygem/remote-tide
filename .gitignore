@@ -1,0 +1,3 @@
+# Local TIDAL token store from the Phase 0 spike. Never commit.
+.tidal-token.json
+*.token.json

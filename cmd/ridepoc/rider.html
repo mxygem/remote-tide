@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request a song</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0b0b0c; color: #f4f1ec; padding: 16px; min-height: 100vh; }
+  h1 { font-size: 22px; margin: 4px 0 12px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; font: inherit; font-size: 18px; padding: 12px; border-radius: 10px;
+    border: 1px solid #333; background: #17171a; color: inherit; }
+  button { font: inherit; font-size: 16px; padding: 12px 16px; border-radius: 10px; border: 0;
+    background: #ff7ab8; color: #000; font-weight: 600; }
+  button:disabled { opacity: .5; }
+  ul { list-style: none; padding: 0; margin: 16px 0 0; }
+  li { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 12px; border-radius: 10px; background: #17171a; margin-bottom: 8px; }
+  li span { overflow-wrap: anywhere; }
+  .note { color: #a39c94; font-size: 14px; margin-top: 12px; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<h1>Request a song</h1>
+<form id="search">
+  <input id="q" type="search" placeholder="Song or artist" autocomplete="off" enterkeyhint="search" required>
+  <button type="submit">Search</button>
+</form>
+<ul id="results"></ul>
+<div class="note" id="note"></div>
+<script>
+const $ = id => document.getElementById(id);
+const note = msg => { $("note").textContent = msg; };
+
+$("search").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  note("Searching…");
+  $("results").innerHTML = "";
+  try {
+    const r = await fetch("/api/search?q=" + encodeURIComponent(q), { cache: "no-store" });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error || "Search failed");
+    if (!body.tracks.length) return note("No results.");
+    note("");
+    for (const t of body.tracks) {
+      const li = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = t.title;
+      const btn = document.createElement("button");
+      btn.textContent = "Request";
+      btn.addEventListener("click", () => request(t, btn));
+      li.append(label, btn);
+      $("results").append(li);
+    }
+  } catch (err) {
+    note(err.message);
+  }
+});
+
+async function request(track, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: track.id, title: track.title }),
+    });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error || "Request failed");
+    btn.textContent = body.status === "duplicate" ? "Already requested" : "Requested";
+    note(body.status === "duplicate" ? "That one is already on the list." : "Thanks! It's on the list.");
+  } catch (err) {
+    btn.disabled = false;
+    note(err.message);
+  }
+}
+</script>
+</body>
+</html>
